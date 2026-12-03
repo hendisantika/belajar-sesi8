@@ -4,8 +4,8 @@
 #
 #   docker compose up -d
 #
-# Jika port 5432 sudah dipakai PostgreSQL lokal: POSTGRES_PORT=5433 docker compose up -d
-# lalu jalankan service dengan DB_PORT=5433.
+# Jika port 5432 sudah dipakai PostgreSQL lokal: POSTGRES_PORT=55432 docker compose up -d
+# lalu jalankan service dengan DB_PORT=55432.
 services:
   postgres:
     image: postgres:17-alpine
