@@ -6,6 +6,9 @@ management:
     web:
       exposure:
         include: health, info, refresh, gateway
+  endpoint:
+    gateway:
+      access: read-only   # endpoint gateway tidak aktif secara default; read-only = lihat route saja
 
 info:
   service:
