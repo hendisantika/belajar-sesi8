@@ -29,6 +29,7 @@
         <module>config-server</module>
         <module>eureka-server</module>
         <module>auth-service</module>
+        <module>journal-service</module>
     </modules>
 
     <dependencyManagement>
