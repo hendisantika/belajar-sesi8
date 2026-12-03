@@ -41,6 +41,77 @@ belajar-sesi8/
 └── report-service/       :8083   trial balance via journal-service (+ read model)
 ```
 
+## Endpoint API
+
+Semua endpoint bisnis diakses lewat gateway `http://localhost:8080`. Kontrak lengkap ada di `openapi.yml` tiap service.
+
+| Method | Path (via gateway)                          | Service         | Keterangan                                                  | Auth                  |
+|--------|---------------------------------------------|-----------------|-------------------------------------------------------------|-----------------------|
+| GET    | `/api/v1/auth/me`                           | auth-service    | Username & role user yang login                             | Basic (`auth_db`)     |
+| GET    | `/api/v1/accounts?page=0&size=20`           | journal-service | Daftar COA (urut kode, maks `size` 100)                     | terbuka / `lab`       |
+| GET    | `/api/v1/accounts/{code}`                   | journal-service | Detail akun                                                 | terbuka / `lab`       |
+| POST   | `/api/v1/accounts`                          | journal-service | Tambah akun (`code` 4–10 digit, `name`, `type`)             | terbuka / `lab`       |
+| GET    | `/api/v1/journals?page=0&size=20`           | journal-service | Daftar jurnal (terbaru dulu)                                | terbuka / `lab`       |
+| GET    | `/api/v1/journals/{id}`                     | journal-service | Detail jurnal beserta baris                                 | terbuka / `lab`       |
+| POST   | `/api/v1/journals`                          | journal-service | Buat jurnal `DRAFT` (balance, periode OPEN, batas backdate) | terbuka / `lab`       |
+| POST   | `/api/v1/journals/{id}/post`                | journal-service | Posting `DRAFT` → `POSTED` + tulis `ledger_entry`           | terbuka / `lab`       |
+| GET    | `/api/v1/ledger/trial-balance?asOf=YYYY-MM-DD` | journal-service | Neraca saldo dari general ledger (sumber kebenaran)      | terbuka / `lab`       |
+| GET    | `/api/v1/reports/trial-balance?asOf=YYYY-MM-DD` | report-service | Neraca saldo laporan (`source` LIVE/SNAPSHOT + `lastUpdatedAt`) | terbuka / `lab` |
+
+"terbuka / `lab`" = tanpa autentikasi secara default; HTTP Basic `demo/demo123` bila dijalankan dengan profile `lab`.
+
+Endpoint infrastruktur (langsung ke port masing-masing):
+
+| Endpoint                                   | Keterangan                                                       |
+|--------------------------------------------|------------------------------------------------------------------|
+| `GET :8888/{application}/{profile}`        | Config Server, mis. `/journal-service/default`                   |
+| `http://localhost:8761`                    | Dashboard Eureka (`/eureka/apps` untuk JSON/XML)                 |
+| `GET :8080/actuator/gateway/routes`        | Route aktif di gateway (read-only)                               |
+| `GET /actuator/health`, `/actuator/info`   | Health & info setiap service (publik)                            |
+| `POST /actuator/refresh`                   | Muat ulang konfigurasi dari Config Server tanpa restart          |
+| `GET /openapi.yml`, `/swagger-ui.html`     | Kontrak & Swagger UI di :8081, :8082, :8083                      |
+
+## Data Seed & User Lab
+
+Dibuat otomatis oleh Flyway saat service pertama kali start.
+
+**User lab**
+
+| Username | Password  | Role               | Disimpan di                                       |
+|----------|-----------|--------------------|---------------------------------------------------|
+| `budi`   | `secret`  | `ROLE_ACCOUNTANT`  | `auth_db` (`V2__seed_users.sql`, hash BCrypt)     |
+| `sari`   | `secret`  | `ROLE_AUDITOR`     | `auth_db` (`V2__seed_users.sql`, hash BCrypt)     |
+| `demo`   | `demo123` | `ROLE_ACCOUNTANT`  | in-memory journal/report-service (profile `lab`)  |
+
+**Chart of Accounts** (`journal_db`, `V2__seed_lab_data.sql`)
+
+| Kode | Nama                  | Tipe      | Saldo normal |
+|------|-----------------------|-----------|--------------|
+| 1101 | Kas                   | ASSET     | DEBIT        |
+| 1102 | Bank                  | ASSET     | DEBIT        |
+| 1201 | Piutang Usaha         | ASSET     | DEBIT        |
+| 1301 | Persediaan            | ASSET     | DEBIT        |
+| 2101 | Utang Usaha           | LIABILITY | CREDIT       |
+| 3101 | Modal Disetor         | EQUITY    | CREDIT       |
+| 4101 | Penjualan             | REVENUE   | CREDIT       |
+| 5101 | Harga Pokok Penjualan | EXPENSE   | DEBIT        |
+| 6101 | Beban Gaji            | EXPENSE   | DEBIT        |
+| 6201 | Beban Sewa            | EXPENSE   | DEBIT        |
+
+**Periode**: bulanan `2026-01` s.d. `2027-12`, semuanya `OPEN`.
+
+**Jurnal contoh** (semua `POSTED`)
+
+| No           | Tanggal    | Keterangan                              | Debit                        | Kredit                     |
+|--------------|------------|-----------------------------------------|------------------------------|----------------------------|
+| JV-2026-0001 | 2026-11-02 | Setoran modal awal ke rekening bank     | 1102 Bank 500.000.000        | 3101 Modal 500.000.000     |
+| JV-2026-0002 | 2026-11-05 | Pembelian persediaan secara kredit      | 1301 Persediaan 120.000.000  | 2101 Utang 120.000.000     |
+| JV-2026-0003 | 2026-11-10 | Penjualan kredit kepada pelanggan       | 1201 Piutang 80.000.000      | 4101 Penjualan 80.000.000  |
+| JV-2026-0004 | 2026-11-10 | Pengakuan harga pokok penjualan         | 5101 HPP 50.000.000          | 1301 Persediaan 50.000.000 |
+| JV-2026-0005 | 2026-11-25 | Pembayaran gaji karyawan November 2026  | 6101 Beban Gaji 25.000.000   | 1102 Bank 25.000.000       |
+
+Nomor jurnal berikutnya diambil dari sequence `journal_entry_no_seq` (mulai `JV-<tahun>-0006`).
+
 ## Menjalankan
 
 ### 1. Database
@@ -134,6 +205,89 @@ curl -u demo:demo123 "http://localhost:8080/api/v1/accounts?size=5"
 ```
 
 HTTP Basic **hanya untuk lab**: kredensial dikirim setiap request, tanpa expiry/SSO/MFA. Diganti JWT/OIDC di Sesi 10.
+
+## Hasil Verifikasi End-to-End
+
+Dijalankan pada 03/12/2026 dengan keenam aplikasi aktif (Java 25, Boot 4.2.0, Cloud 2026.0.0, PostgreSQL di container).
+
+**Eureka registry** — 4 aplikasi UP:
+
+```
+AUTH-SERVICE     192.168.1.4:auth-service:8081     UP
+JOURNAL-SERVICE  192.168.1.4:journal-service:8082  UP
+REPORT-SERVICE   192.168.1.4:report-service:8083   UP
+GATEWAY          192.168.1.4:gateway:8080          UP
+```
+
+**Auth lewat gateway**
+
+```
+curl -u budi:secret :8080/api/v1/auth/me  -> {"username":"budi","roles":["ROLE_ACCOUNTANT"]}
+curl -u sari:secret :8080/api/v1/auth/me  -> {"username":"sari","roles":["ROLE_AUDITOR"]}
+curl :8080/api/v1/auth/me (tanpa login)   -> 401
+```
+
+**Neraca saldo** `GET :8080/api/v1/reports/trial-balance?asOf=2026-11-30` → `source: LIVE`, `balanced: true`
+
+| Akun                       | Debit       | Kredit      |
+|----------------------------|------------:|------------:|
+| 1102 Bank                  | 475.000.000 |           0 |
+| 1201 Piutang Usaha         |  80.000.000 |           0 |
+| 1301 Persediaan            |  70.000.000 |           0 |
+| 2101 Utang Usaha           |           0 | 120.000.000 |
+| 3101 Modal Disetor         |           0 | 500.000.000 |
+| 4101 Penjualan             |           0 |  80.000.000 |
+| 5101 Harga Pokok Penjualan |  50.000.000 |           0 |
+| 6101 Beban Gaji            |  25.000.000 |           0 |
+| **Total**                  | **700.000.000** | **700.000.000** |
+
+**Load balancing** — instance kedua journal-service di :8092, dihitung dari access log instance :8092:
+
+| Pemanggil                         | Request | Diterima :8092 |
+|-----------------------------------|--------:|---------------:|
+| report-service (`http://journal-service`) | 10 | 5 (round-robin) |
+| gateway (`lb://journal-service`)  |      10 |              5 |
+
+Instance baru mulai menerima traffic ±60–90 detik setelah terdaftar (cache registry Eureka client + cache LoadBalancer).
+
+**Refresh konfigurasi tanpa restart** — jurnal bertanggal 2026-11-28 (5 hari ke belakang):
+
+```
+allow-backdate-days: 7  -> POST /api/v1/journals                 -> 201 Created
+edit config-repo -> 3   -> POST :8082/actuator/refresh           -> ["accounting.posting.allow-backdate-days"]
+allow-backdate-days: 3  -> POST /api/v1/journals                 -> 422 "melewati batas backdate 3 hari (paling awal 2026-11-30)"
+```
+
+**Failover** — instance :8082 dimatikan, 6 request ke `/api/v1/accounts` lewat gateway:
+
+```
+langsung setelah dimatikan     : 500 200 500 200 500 200   (instance mati masih ada di cache)
+setelah registry diperbarui    : 200 200 200 200 200 200   (±70 detik)
+```
+
+**Read model saat journal-service mati semua**
+
+```
+asOf=2026-11-30 (pernah disalin)  -> 200 source: SNAPSHOT, lastUpdatedAt: 2026-12-03T00:22:04Z, 8 baris
+asOf=2026-10-31 (belum disalin)   -> 503 "journal-service tidak tersedia dan belum ada snapshot untuk 2026-10-31"
+```
+
+**Build & test**: `./mvnw clean verify` → 33 test, 0 gagal, 0 dilewati (Docker aktif).
+
+## Troubleshooting
+
+| Gejala | Penyebab | Solusi |
+|--------|----------|--------|
+| `FATAL: password authentication failed for user "auth"` padahal container sehat | Port DB di IPv4 dipakai proses lain (PostgreSQL lokal, SSH tunnel). Docker hanya mendengarkan di IPv6, sehingga `localhost` dari Java masuk ke proses lain | Cek `lsof -iTCP:<port> -sTCP:LISTEN`; pakai port kosong: `POSTGRES_PORT=55432 docker compose up -d` dan `DB_PORT=55432` |
+| Service tidak muncul di Eureka beberapa detik setelah start | Registrasi pertama berjalan setelah heartbeat awal | Tunggu ±30 detik, cek http://localhost:8761 |
+| Instance baru tidak menerima traffic | Client menyimpan cache registry (fetch Eureka 30 detik + cache LoadBalancer ±35 detik) | Tunggu ±60–90 detik; bukan error |
+| Sebagian request `500` setelah satu instance dimatikan | Instance mati masih ada di cache client sampai di-evict | Tunggu registry diperbarui; solusi permanen: retry & circuit breaker (Sesi 9) |
+| `/api/v1/auth/me` mengembalikan role tambahan `FACTOR_PASSWORD` | Spring Security 7 menambahkan authority faktor autentikasi (dukungan MFA) | Sudah difilter: `/me` hanya mengembalikan authority berawalan `ROLE_` |
+| `GET /actuator/gateway/routes` → 404 | Endpoint gateway tidak aktif secara default di Spring Cloud Gateway versi ini | Sudah diaktifkan di `config-repo/gateway.yml`: `management.endpoint.gateway.access: read-only` |
+| Service start tanpa konfigurasi DB / `Failed to configure a DataSource` | Config Server belum jalan (`optional:configserver:` membuat service tetap start tanpa config) | Start `config-server` lebih dulu, cek `curl :8888/auth-service/default` |
+| Config Server tidak menemukan file config | `search-locations: file:../config-repo` relatif terhadap working directory | Jalankan dari folder `config-server/`, atau set `CONFIG_REPO_LOCATION=file:/path/absolut/config-repo` |
+| Integration test dilewati (`Skipped`) | Docker tidak aktif (`@Testcontainers(disabledWithoutDocker = true)`) | Nyalakan Docker lalu jalankan ulang `./mvnw verify` |
+| Aplikasi gagal start: Spring Cloud tidak kompatibel | Versi Spring Cloud tidak cocok dengan Spring Boot | Boot 4.2 → Cloud `2026.0.x`; Boot 4.0 → `2025.1.x`; Boot 3.5 → `2025.0.x` |
 
 ## Test
 
