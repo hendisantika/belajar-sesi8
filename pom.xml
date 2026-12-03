@@ -26,6 +26,7 @@
     </properties>
 
     <modules>
+        <module>config-server</module>
     </modules>
 
     <dependencyManagement>

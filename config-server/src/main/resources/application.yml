@@ -1,0 +1,24 @@
+server:
+  port: 8888
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native                      # lab: baca dari folder lokal
+  cloud:
+    config:
+      server:
+        native:
+          # relatif terhadap working directory (folder config-server/)
+          search-locations: ${CONFIG_REPO_LOCATION:file:../config-repo}
+#       git:                            # production: repo Git terpisah
+#         uri: https://gitlab.example.id/autochem/config-repo.git
+#         default-label: main
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+
+# Cek: curl http://localhost:8888/journal-service/default
