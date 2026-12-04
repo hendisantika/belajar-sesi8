@@ -79,11 +79,11 @@ Dibuat otomatis oleh Flyway saat service pertama kali start.
 
 | Username | Password  | Role               | Disimpan di                                       |
 |----------|-----------|--------------------|---------------------------------------------------|
-| `budi`   | `secret`  | `ROLE_ACCOUNTANT`  | `auth_db` (`V2__seed_users.sql`, hash BCrypt)     |
-| `sari`   | `secret`  | `ROLE_AUDITOR`     | `auth_db` (`V2__seed_users.sql`, hash BCrypt)     |
+| `budi`   | `secret`  | `ROLE_ACCOUNTANT`  | `auth_db` (`V20261203_0707__seed_users.sql`, hash BCrypt)     |
+| `sari`   | `secret`  | `ROLE_AUDITOR`     | `auth_db` (`V20261203_0707__seed_users.sql`, hash BCrypt)     |
 | `demo`   | `demo123` | `ROLE_ACCOUNTANT`  | in-memory journal/report-service (profile `lab`)  |
 
-**Chart of Accounts** (`journal_db`, `V2__seed_lab_data.sql`)
+**Chart of Accounts** (`journal_db`, `V20261203_0713__seed_lab_data.sql`)
 
 | Kode | Nama                  | Tipe      | Saldo normal |
 |------|-----------------------|-----------|--------------|
