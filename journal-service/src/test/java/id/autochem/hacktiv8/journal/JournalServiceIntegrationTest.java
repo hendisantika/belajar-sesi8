@@ -45,7 +45,7 @@ class JournalServiceIntegrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:19-alpine3.24");
 
     @TestConfiguration
     static class FixedClock {

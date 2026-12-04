@@ -46,7 +46,7 @@ class ReportServiceIntegrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:19-alpine3.24");
 
     static final AtomicBoolean journalUp = new AtomicBoolean(true);
     static final AtomicReference<String> lastAuthorization = new AtomicReference<>();

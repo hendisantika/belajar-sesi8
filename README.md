@@ -320,8 +320,7 @@ asOf=2026-10-31 (belum disalin)   -> 503 "journal-service tidak tersedia dan bel
 | report-service  | unit fallback snapshot; integration: `lb://` via SimpleDiscoveryClient + stub, 503            |
 | gateway         | routing setiap path ke service yang benar (stub) + 404 untuk path tak dikenal                 |
 
-> Integration test (Testcontainers) masih memakai image `postgres:17-alpine`, sedangkan docker compose sudah
-> PostgreSQL 19.
+> Integration test (Testcontainers) memakai image yang sama dengan docker compose: `postgres:19-alpine3.24`.
 
 ## Checklist Spring Cloud
 
