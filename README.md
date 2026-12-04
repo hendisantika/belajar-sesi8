@@ -114,6 +114,23 @@ Nomor jurnal berikutnya diambil dari sequence `journal_entry_no_seq` (mulai `JV-
 
 ## Menjalankan
 
+### Cara cepat (satu command)
+
+```bash
+./start-all.sh                       # PostgreSQL + semua service (build otomatis bila jar belum ada)
+POSTGRES_PORT=55432 ./start-all.sh   # bila port 5432 sudah dipakai PostgreSQL lokal
+./start-all.sh --build               # build ulang dulu (tanpa test)
+
+./stop-all.sh                        # hentikan semua service, PostgreSQL tetap jalan
+./stop-all.sh --db                   # sekaligus matikan container PostgreSQL (volume tetap ada)
+```
+
+`start-all.sh` menjalankan PostgreSQL → config-server & eureka-server → auth/journal/report → gateway. Script menunggu
+setiap service `UP`, lalu menunggu gateway bisa me-routing lewat Eureka. Log & PID ada di `logs/<service>.log` dan
+`logs/<service>.pid`. Script menolak start bila port service sudah dipakai.
+
+Langkah manual per service (terminal terpisah) dijelaskan di bawah.
+
 ### 1. Database
 
 ```bash
