@@ -17,7 +17,7 @@ Eureka (service discovery) dan Config Server (konfigurasi terpusat).
 | Spring Boot        | 4.2.0                                   |
 | Spring Cloud       | 2026.0.0 (pasangan Boot 4.2)            |
 | springdoc-openapi  | 3.2.1                                   |
-| PostgreSQL         | 17 (docker compose), Flyway per service |
+| PostgreSQL         | 19 (`postgres:19-alpine3.24`, docker compose), Flyway per service |
 
 > Pasangan versi: Spring Cloud `2025.0.x` → Boot 3.5, `2025.1.x` → Boot 4.0, `2026.0.x` → Boot 4.2.
 
@@ -129,6 +129,23 @@ export DB_PORT=55432
 
 > Pastikan port benar-benar kosong untuk IPv4 **dan** IPv6 (`lsof -iTCP:<port> -sTCP:LISTEN`). Jika ada proses lain
 > mendengarkan di IPv4, `localhost` dari Java bisa diarahkan ke proses tersebut, bukan ke container.
+
+**PostgreSQL 19** (`postgres:19-alpine3.24`). Mulai image PostgreSQL 18, data disimpan di
+`/var/lib/postgresql/<major>/docker`, sehingga volume `postgres19-data` di-mount ke `/var/lib/postgresql`
+(bukan lagi `/var/lib/postgresql/data`).
+
+Upgrade dari versi lama (PostgreSQL 17, volume `postgres-data`): data lama tidak bisa dibaca PostgreSQL 19 tanpa
+`pg_upgrade`. Untuk lab cukup mulai dari volume baru, karena Flyway akan membuat skema & data seed ulang:
+
+```bash
+docker compose down                                  # hentikan container lama
+docker volume rm belajar-sesi8_postgres-data         # opsional: hapus volume PG17 lama
+POSTGRES_PORT=55432 docker compose up -d --wait      # volume postgres19-data baru
+```
+
+Migrasi Flyway memakai format `VYYYYMMDD_HHMM__description.sql` (mis. `V20261203_0706__create_users.sql`).
+Format tahun-bulan-tanggal menjaga urutan versi tetap benar saat ganti bulan atau tahun. Jika database dibuat dengan
+nama migrasi lama (`V1__`, `V2__`), reset dulu: `docker compose down -v`.
 
 ### 2. Build
 
@@ -279,6 +296,9 @@ asOf=2026-10-31 (belum disalin)   -> 503 "journal-service tidak tersedia dan bel
 | Gejala | Penyebab | Solusi |
 |--------|----------|--------|
 | `FATAL: password authentication failed for user "auth"` padahal container sehat | Port DB di IPv4 dipakai proses lain (PostgreSQL lokal, SSH tunnel). Docker hanya mendengarkan di IPv6, sehingga `localhost` dari Java masuk ke proses lain | Cek `lsof -iTCP:<port> -sTCP:LISTEN`; pakai port kosong: `POSTGRES_PORT=55432 docker compose up -d` dan `DB_PORT=55432` |
+| Container `autochem-postgres` langsung `Exited (1)`, log: `there appears to be PostgreSQL data in: /var/lib/postgresql/data (unused mount/volume)` | Image PostgreSQL 18+ tidak lagi memakai `/var/lib/postgresql/data`; volume lama (PG17) masih di-mount ke path tersebut | Mount volume ke `/var/lib/postgresql` dengan volume baru (`postgres19-data`, sudah di `docker-compose.yml`), lalu `docker compose up -d` |
+| Log: `Using PostgreSQL 19.0 which is newer than the version Flyway has been verified with` | Flyway baru diverifikasi resmi sampai PostgreSQL 18 | Hanya warning; migrasi tetap berjalan. Hilang setelah Flyway mendukung PG19 |
+| Flyway gagal validasi: `Detected applied migration not resolved locally` | Database dibuat dengan nama migrasi lama (`V1__`, `V2__`), kemudian file migrasi di-rename | Lab: `docker compose down -v` lalu start ulang agar Flyway migrasi dari awal |
 | Service tidak muncul di Eureka beberapa detik setelah start | Registrasi pertama berjalan setelah heartbeat awal | Tunggu ±30 detik, cek http://localhost:8761 |
 | Instance baru tidak menerima traffic | Client menyimpan cache registry (fetch Eureka 30 detik + cache LoadBalancer ±35 detik) | Tunggu ±60–90 detik; bukan error |
 | Sebagian request `500` setelah satu instance dimatikan | Instance mati masih ada di cache client sampai di-evict | Tunggu registry diperbarui; solusi permanen: retry & circuit breaker (Sesi 9) |
@@ -299,6 +319,9 @@ asOf=2026-10-31 (belum disalin)   -> 503 "journal-service tidak tersedia dan bel
 | journal-service | unit `PostingPolicy`, `TrialBalance`; lab security; integration: seed, posting, 400/404/422   |
 | report-service  | unit fallback snapshot; integration: `lb://` via SimpleDiscoveryClient + stub, 503            |
 | gateway         | routing setiap path ke service yang benar (stub) + 404 untuk path tak dikenal                 |
+
+> Integration test (Testcontainers) masih memakai image `postgres:17-alpine`, sedangkan docker compose sudah
+> PostgreSQL 19.
 
 ## Checklist Spring Cloud
 
