@@ -184,6 +184,14 @@ cd gateway         && ../mvnw spring-boot:run     # 6. :8080
 Variabel lingkungan yang bisa diatur: `DB_HOST`, `DB_PORT`, `SERVER_PORT`, `CONFIG_SERVER_URL`, `EUREKA_URL`,
 `AUTH_DB_PASS`, `JOURNAL_DB_PASS`, `REPORT_DB_PASS` (default lab ada di `config-repo/*.yml`).
 
+**Dari IntelliJ** (Run configuration Spring Boot per `*Application`):
+
+1. Jalankan sesuai urutan yang sama: `ConfigServerApplication` dulu, tunggu sampai `:8888` siap, baru service lain.
+2. Bila PostgreSQL dijalankan di port selain 5432 (mis. `POSTGRES_PORT=55432`), tambahkan environment variable
+   `DB_PORT=55432` di run configuration `AuthServiceApplication`, `JournalServiceApplication` dan
+   `ReportServiceApplication`.
+3. Working directory boleh root project atau folder module: config-server mencari `../config-repo` lalu `./config-repo`.
+
 ## Verifikasi (Step 14)
 
 Dashboard Eureka: http://localhost:8761 → `AUTH-SERVICE`, `JOURNAL-SERVICE`, `REPORT-SERVICE`, `GATEWAY` status UP.
@@ -321,8 +329,9 @@ asOf=2026-10-31 (belum disalin)   -> 503 "journal-service tidak tersedia dan bel
 | Sebagian request `500` setelah satu instance dimatikan | Instance mati masih ada di cache client sampai di-evict | Tunggu registry diperbarui; solusi permanen: retry & circuit breaker (Sesi 9) |
 | `/api/v1/auth/me` mengembalikan role tambahan `FACTOR_PASSWORD` | Spring Security 7 menambahkan authority faktor autentikasi (dukungan MFA) | Sudah difilter: `/me` hanya mengembalikan authority berawalan `ROLE_` |
 | `GET /actuator/gateway/routes` → 404 | Endpoint gateway tidak aktif secara default di Spring Cloud Gateway versi ini | Sudah diaktifkan di `config-repo/gateway.yml`: `management.endpoint.gateway.access: read-only` |
-| Service start tanpa konfigurasi DB / `Failed to configure a DataSource` | Config Server belum jalan (`optional:configserver:` membuat service tetap start tanpa config) | Start `config-server` lebih dulu, cek `curl :8888/auth-service/default` |
-| Config Server tidak menemukan file config | `search-locations: file:../config-repo` relatif terhadap working directory | Jalankan dari folder `config-server/`, atau set `CONFIG_REPO_LOCATION=file:/path/absolut/config-repo` |
+| Service start tanpa konfigurasi DB / `Failed to configure a DataSource: 'url' attribute is not specified` | (a) Config Server belum jalan, atau (b) Config Server jalan tapi tidak menemukan `config-repo` sehingga mengembalikan `propertySources: []`. `optional:configserver:` membuat service tetap start tanpa config | Start `config-server` lebih dulu. Cek `curl :8888/auth-service/default`: `propertySources` harus berisi `config-repo/auth-service.yml` |
+| Config Server tidak menemukan file config (`propertySources: []`) | `search-locations` relatif terhadap working directory. Lokasi yang dicari: `file:../config-repo` (dari folder `config-server/`) dan `file:./config-repo` (dari root project / IntelliJ) | Jalankan dari salah satu folder tersebut, atau set `CONFIG_REPO_LOCATION=file:/path/absolut/config-repo` |
+| `FATAL: password authentication failed` saat run dari IntelliJ | Run configuration tidak memakai `DB_PORT`, sehingga service ke PostgreSQL lokal di 5432 | Tambahkan env `DB_PORT=<POSTGRES_PORT>` (mis. `55432`) di run configuration auth/journal/report |
 | Integration test dilewati (`Skipped`) | Docker tidak aktif (`@Testcontainers(disabledWithoutDocker = true)`) | Nyalakan Docker lalu jalankan ulang `./mvnw verify` |
 | Aplikasi gagal start: Spring Cloud tidak kompatibel | Versi Spring Cloud tidak cocok dengan Spring Boot | Boot 4.2 → Cloud `2026.0.x`; Boot 4.0 → `2025.1.x`; Boot 3.5 → `2025.0.x` |
 
