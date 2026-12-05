@@ -44,6 +44,8 @@ belajar-sesi8/
 ## Endpoint API
 
 Semua endpoint bisnis diakses lewat gateway `http://localhost:8080`. Kontrak lengkap ada di `openapi.yml` tiap service.
+Cara termudah mencobanya: buka **Swagger UI terpusat** di http://localhost:8080/swagger-ui, pilih service
+lewat dropdown *Select a definition*, lalu "Try it out" (request langsung lewat gateway).
 
 | Method | Path (via gateway)                          | Service         | Keterangan                                                  | Auth                  |
 |--------|---------------------------------------------|-----------------|-------------------------------------------------------------|-----------------------|
@@ -69,7 +71,9 @@ Endpoint infrastruktur (langsung ke port masing-masing):
 | `GET :8080/actuator/gateway/routes`        | Route aktif di gateway (read-only)                               |
 | `GET /actuator/health`, `/actuator/info`   | Health & info setiap service (publik)                            |
 | `POST /actuator/refresh`                   | Muat ulang konfigurasi dari Config Server tanpa restart          |
-| `GET /openapi.yml`, `/swagger-ui.html`     | Kontrak & Swagger UI di :8081, :8082, :8083                      |
+| `GET /openapi.yml`, `/swagger-ui`          | Kontrak & Swagger UI per service di :8081, :8082, :8083          |
+| `http://localhost:8080/swagger-ui`         | **Swagger UI terpusat** di gateway (pilih service lewat dropdown) |
+| `GET :8080/{service}/openapi.yml`          | Kontrak service diambil lewat gateway, mis. `/journal-service/openapi.yml` |
 
 ## Data Seed & User Lab
 

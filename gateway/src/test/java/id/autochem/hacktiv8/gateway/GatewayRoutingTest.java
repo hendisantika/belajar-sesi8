@@ -95,6 +95,43 @@ class GatewayRoutingTest {
         assertThat(res.getBody()).isEqualTo(expectedService + " " + path + " Basic YnVkaTpzZWNyZXQ=");
     }
 
+    @ParameterizedTest
+    @CsvSource({"auth-service", "journal-service", "report-service"})
+    void openApiContractIsFetchedFromOwningService(String service) {
+        String body = RestClient.create("http://localhost:" + port)
+                .get().uri("/" + service + "/openapi.yml")
+                .retrieve().body(String.class);
+
+        assertThat(body).startsWith(service + " /openapi.yml ");
+    }
+
+    @Test
+    void centralSwaggerUiListsAllServiceContracts() {
+        RestClient client = RestClient.create("http://localhost:" + port);
+
+        int uiStatus = client.get().uri("/swagger-ui/index.html")
+                .exchange((req, res) -> res.getStatusCode().value());
+        String config = client.get().uri("/v3/api-docs/swagger-config")
+                .retrieve().body(String.class);
+
+        assertThat(uiStatus).isEqualTo(200);
+        assertThat(config).contains(
+                "/auth-service/openapi.yml",
+                "/journal-service/openapi.yml",
+                "/report-service/openapi.yml");
+    }
+
+    @Test
+    void swaggerUiRouteServesSwaggerUi() {
+        // /swagger-ui di-redirect ke /swagger-ui/index.html (redirect diikuti oleh client)
+        ResponseEntity<String> res = RestClient.create("http://localhost:" + port)
+                .get().uri("/swagger-ui")
+                .retrieve().toEntity(String.class);
+
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        assertThat(res.getBody()).contains("swagger-ui");
+    }
+
     @Test
     void unknownPathIsNotRouted() {
         int status = RestClient.create("http://localhost:" + port)
